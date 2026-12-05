@@ -2,12 +2,13 @@ import fs from 'fs'
 import { join } from 'path'
 import matter from 'gray-matter'
 import type {
+  FilmRoll,
   FilmRollFrontmatter,
   FilmRollSummary,
   FilmIndexIntro,
   Photo,
 } from '@/types/types'
-import { imageUrl } from './cloudinary'
+import { imageUrl, listPortfolioImages, CloudinaryResource } from './cloudinary'
 
 const filmDir = join(process.cwd(), 'film')
 
@@ -90,4 +91,65 @@ export const getFilmIndexIntro = (): FilmIndexIntro => {
   } catch {
     return { title: 'Film', body: '' }
   }
+}
+
+const resourceToPhoto = (resource: CloudinaryResource): Photo => {
+  const filename = resource.public_id.split('/').pop() ?? ''
+  return {
+    url: imageUrl(resource.public_id, { width: 1600, crop: 'scale' }),
+    width: resource.width,
+    height: resource.height,
+    alt: filename.replace(/[-_]/g, ' '),
+  }
+}
+
+/**
+ * Load a roll's scans from its Cloudinary folder. Returns [] when the roll
+ * has no folder yet (placeholder rolls), Cloudinary isn't configured, or the
+ * lookup fails, so the roll page still renders instead of erroring.
+ */
+const getFilmRollPhotos = async (folder?: string): Promise<Photo[]> => {
+  if (!folder || !process.env.CLOUDINARY_CLOUD_NAME) return []
+  try {
+    const resources = await listPortfolioImages(folder)
+    return resources.map(resourceToPhoto)
+  } catch (e) {
+    console.error(`Failed to load film roll folder "${folder}"`, e)
+    return []
+  }
+}
+
+export const getFilmRollBySlug = async (
+  slug: string
+): Promise<FilmRoll | null> => {
+  // Only serve slugs that map to a real roll file (blocks _intro and odd paths).
+  if (!getFilmRollSlugs().includes(slug)) return null
+  const roll = readRoll(slug)
+  if (!roll) return null
+  return {
+    slug,
+    title: roll.data.title ?? slug,
+    date: normalizeDate(roll.data.date),
+    camera: roll.data.camera,
+    stock: roll.data.stock,
+    location: roll.data.location,
+    coverImage: coverPhoto(roll.data.cover),
+    body: roll.content.trim(),
+    photos: await getFilmRollPhotos(roll.data.folder),
+  }
+}
+
+/**
+ * Format a roll date as "Month YYYY". Dates are parsed in UTC so a
+ * "2026-04-01" roll doesn't show up as March when built west of UTC.
+ */
+export const formatRollDate = (date?: string): string | null => {
+  if (!date) return null
+  const d = new Date(date)
+  if (Number.isNaN(d.getTime())) return date
+  return d.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  })
 }

@@ -3,7 +3,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import ReactMarkdown from "react-markdown";
-import { getAllFilmRolls, getFilmIndexIntro } from "@/lib/handleFilmRoll";
+import {
+  formatRollDate,
+  getAllFilmRolls,
+  getFilmIndexIntro,
+} from "@/lib/handleFilmRoll";
 import type { FilmRollSummary } from "@/types/types";
 
 export const revalidate = 3600;
@@ -11,16 +15,6 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: "Film | Clay Kaufmann",
   description: "A running log of film rolls — one roll at a time.",
-};
-
-const formatDate = (date?: string) => {
-  if (!date) return null;
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return date;
-  return d.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-  });
 };
 
 const subtitle = (roll: FilmRollSummary) =>
@@ -56,7 +50,7 @@ export default async function FilmIndexPage() {
         ) : (
           <ul className="mt-12 divide-y divide-border border-y border-border">
             {rolls.map((roll) => {
-              const date = formatDate(roll.date);
+              const date = formatRollDate(roll.date);
               const sub = subtitle(roll);
               return (
                 <li key={roll.slug}>

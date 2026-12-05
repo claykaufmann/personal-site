@@ -49,3 +49,8 @@ export interface FilmIndexIntro {
   title: string
   body: string
 }
+
+export interface FilmRoll extends FilmRollSummary {
+  body: string
+  photos: Photo[]
+}
