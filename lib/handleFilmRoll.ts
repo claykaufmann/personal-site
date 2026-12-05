@@ -1,6 +1,7 @@
 import fs from 'fs'
 import { join } from 'path'
 import matter from 'gray-matter'
+import { cache } from 'react'
 import type {
   FilmRoll,
   FilmRollFrontmatter,
@@ -10,18 +11,45 @@ import type {
 } from '@/types/types'
 import { imageUrl, listPortfolioImages, CloudinaryResource } from './cloudinary'
 
+/**
+ * Film rolls are keyed by the date the roll was loaded:
+ *
+ *   markdown:   film/<YYYY>/<MM-DD>.md
+ *   cloudinary: film/<YYYY>/<MM-DD>/
+ *   url:        /photography/film/<YYYY>/<MM-DD>
+ *
+ * Two rolls loaded on the same day get a suffix, e.g. 04-01-b.
+ */
 const filmDir = join(process.cwd(), 'film')
+const CLOUDINARY_ROOT = 'film'
 
-const isRollFile = (name: string) =>
-  name.endsWith('.md') && !name.startsWith('_')
+const YEAR_RE = /^\d{4}$/
+const ROLL_RE = /^(\d{2})-(\d{2})(?:-[a-z0-9]+)?$/
+
+export type FilmRollKey = { year: string; roll: string }
+
+const isValidKey = ({ year, roll }: FilmRollKey) =>
+  YEAR_RE.test(year) && ROLL_RE.test(roll)
+
+const keyToSlug = ({ year, roll }: FilmRollKey) => `${year}/${roll}`
+
+/** Cloudinary folder holding a roll's scans. */
+export const filmRollFolder = (key: FilmRollKey) =>
+  `${CLOUDINARY_ROOT}/${keyToSlug(key)}`
+
+/** Load date implied by the roll's path, e.g. 2026/04-01 -> 2026-04-01. */
+const loadDate = ({ year, roll }: FilmRollKey) => {
+  const [, mm, dd] = roll.match(ROLL_RE) ?? []
+  return mm && dd ? `${year}-${mm}-${dd}` : undefined
+}
 
 const readRoll = (
-  slug: string
+  key: FilmRollKey
 ): { data: FilmRollFrontmatter; content: string } | null => {
-  const path = join(filmDir, `${slug}.md`)
+  if (!isValidKey(key)) return null
   let raw: string
   try {
-    raw = fs.readFileSync(path, 'utf8')
+    raw = fs.readFileSync(join(filmDir, key.year, `${key.roll}.md`), 'utf8')
   } catch {
     return null
   }
@@ -38,58 +66,14 @@ const normalizeDate = (value: unknown): string | undefined => {
   return String(value)
 }
 
-const coverPhoto = (publicId?: string): Photo | null => {
-  if (!publicId) return null
+/** `cover` is a filename inside the roll's folder, or a full public ID. */
+const coverPhoto = (key: FilmRollKey, cover?: string): Photo | null => {
+  if (!cover) return null
+  const publicId = cover.includes('/') ? cover : `${filmRollFolder(key)}/${cover}`
   return {
     url: imageUrl(publicId, { width: 1600, crop: 'fill' }),
     width: 1600,
     height: 1067,
-  }
-}
-
-export const getFilmRollSlugs = (): string[] => {
-  if (!fs.existsSync(filmDir)) return []
-  return fs
-    .readdirSync(filmDir)
-    .filter(isRollFile)
-    .map((name) => name.replace(/\.md$/, ''))
-}
-
-export const getAllFilmRolls = (): FilmRollSummary[] => {
-  const rolls = getFilmRollSlugs()
-    .map((slug): FilmRollSummary | null => {
-      const roll = readRoll(slug)
-      if (!roll) return null
-      return {
-        slug,
-        title: roll.data.title ?? slug,
-        date: normalizeDate(roll.data.date),
-        camera: roll.data.camera,
-        stock: roll.data.stock,
-        location: roll.data.location,
-        coverImage: coverPhoto(roll.data.cover),
-      }
-    })
-    .filter((r): r is FilmRollSummary => r !== null)
-
-  return rolls.sort((a, b) => {
-    if (!a.date) return 1
-    if (!b.date) return -1
-    return b.date.localeCompare(a.date)
-  })
-}
-
-export const getFilmIndexIntro = (): FilmIndexIntro => {
-  const path = join(filmDir, '_intro.md')
-  try {
-    const raw = fs.readFileSync(path, 'utf8')
-    const parsed = matter(raw)
-    return {
-      title: (parsed.data.title as string) ?? 'Film',
-      body: parsed.content.trim(),
-    }
-  } catch {
-    return { title: 'Film', body: '' }
   }
 }
 
@@ -104,12 +88,13 @@ const resourceToPhoto = (resource: CloudinaryResource): Photo => {
 }
 
 /**
- * Load a roll's scans from its Cloudinary folder. Returns [] when the roll
- * has no folder yet (placeholder rolls), Cloudinary isn't configured, or the
- * lookup fails, so the roll page still renders instead of erroring.
+ * Load a roll's scans from Cloudinary. Returns [] when Cloudinary isn't
+ * configured, the folder is empty, or the lookup fails, so the roll page
+ * still renders instead of erroring.
  */
-const getFilmRollPhotos = async (folder?: string): Promise<Photo[]> => {
-  if (!folder || !process.env.CLOUDINARY_CLOUD_NAME) return []
+const getFilmRollPhotos = async (key: FilmRollKey): Promise<Photo[]> => {
+  if (!process.env.CLOUDINARY_CLOUD_NAME) return []
+  const folder = filmRollFolder(key)
   try {
     const resources = await listPortfolioImages(folder)
     return resources.map(resourceToPhoto)
@@ -119,23 +104,68 @@ const getFilmRollPhotos = async (folder?: string): Promise<Photo[]> => {
   }
 }
 
-export const getFilmRollBySlug = async (
-  slug: string
-): Promise<FilmRoll | null> => {
-  // Only serve slugs that map to a real roll file (blocks _intro and odd paths).
-  if (!getFilmRollSlugs().includes(slug)) return null
-  const roll = readRoll(slug)
-  if (!roll) return null
-  return {
-    slug,
-    title: roll.data.title ?? slug,
-    date: normalizeDate(roll.data.date),
-    camera: roll.data.camera,
-    stock: roll.data.stock,
-    location: roll.data.location,
-    coverImage: coverPhoto(roll.data.cover),
-    body: roll.content.trim(),
-    photos: await getFilmRollPhotos(roll.data.folder),
+export const getFilmRollKeys = (): FilmRollKey[] => {
+  if (!fs.existsSync(filmDir)) return []
+  return fs
+    .readdirSync(filmDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && YEAR_RE.test(d.name))
+    .flatMap((d) =>
+      fs
+        .readdirSync(join(filmDir, d.name))
+        .filter((name) => name.endsWith('.md'))
+        .map((name) => ({ year: d.name, roll: name.replace(/\.md$/, '') }))
+    )
+    .filter(isValidKey)
+}
+
+const toSummary = (
+  key: FilmRollKey,
+  data: FilmRollFrontmatter
+): FilmRollSummary => ({
+  slug: keyToSlug(key),
+  title: data.title ?? keyToSlug(key),
+  date: normalizeDate(data.date) ?? loadDate(key),
+  camera: data.camera,
+  stock: data.stock,
+  location: data.location,
+  coverImage: coverPhoto(key, data.cover),
+})
+
+export const getAllFilmRolls = (): FilmRollSummary[] =>
+  getFilmRollKeys()
+    .map((key) => {
+      const roll = readRoll(key)
+      return roll ? toSummary(key, roll.data) : null
+    })
+    .filter((r): r is FilmRollSummary => r !== null)
+    // Slugs are YYYY/MM-DD, so newest-first is a reverse string sort.
+    .sort((a, b) => b.slug.localeCompare(a.slug))
+
+// cached per request so generateMetadata and the page share one Cloudinary call
+export const getFilmRoll = cache(
+  async ({ year, roll }: FilmRollKey): Promise<FilmRoll | null> => {
+    const key = { year, roll }
+    const file = readRoll(key)
+    if (!file) return null
+    return {
+      ...toSummary(key, file.data),
+      body: file.content.trim(),
+      photos: await getFilmRollPhotos(key),
+    }
+  }
+)
+
+export const getFilmIndexIntro = (): FilmIndexIntro => {
+  const path = join(filmDir, '_intro.md')
+  try {
+    const raw = fs.readFileSync(path, 'utf8')
+    const parsed = matter(raw)
+    return {
+      title: (parsed.data.title as string) ?? 'Film',
+      body: parsed.content.trim(),
+    }
+  } catch {
+    return { title: 'Film', body: '' }
   }
 }
 

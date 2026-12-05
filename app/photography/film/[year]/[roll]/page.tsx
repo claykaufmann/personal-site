@@ -5,21 +5,21 @@ import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import {
   formatRollDate,
-  getFilmRollBySlug,
-  getFilmRollSlugs,
+  getFilmRoll,
+  getFilmRollKeys,
 } from "@/lib/handleFilmRoll";
 import { PortfolioGallery } from "@/components/portfolio-gallery";
 
 export const revalidate = 3600;
 
-// Every roll is a markdown file in /film, so all valid slugs are known at
-// build time. Anything else is a 404.
+// Every roll is a markdown file at film/<year>/<MM-DD>.md, so all valid
+// paths are known at build time. Anything else is a 404.
 export const dynamicParams = false;
 
-type Params = { slug: string };
+type Params = { year: string; roll: string };
 
 export function generateStaticParams() {
-  return getFilmRollSlugs().map((slug) => ({ slug }));
+  return getFilmRollKeys();
 }
 
 export async function generateMetadata({
@@ -27,8 +27,7 @@ export async function generateMetadata({
 }: {
   params: Promise<Params>;
 }): Promise<Metadata> {
-  const { slug } = await params;
-  const roll = await getFilmRollBySlug(slug);
+  const roll = await getFilmRoll(await params);
   if (!roll) return {};
 
   const description = [roll.camera, roll.stock, roll.location]
@@ -46,8 +45,7 @@ export default async function FilmRollPage({
 }: {
   params: Promise<Params>;
 }) {
-  const { slug } = await params;
-  const roll = await getFilmRollBySlug(slug);
+  const roll = await getFilmRoll(await params);
   if (!roll) notFound();
 
   const date = formatRollDate(roll.date);

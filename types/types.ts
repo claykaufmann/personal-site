@@ -32,7 +32,6 @@ export interface FilmRollFrontmatter {
   stock?: string
   location?: string
   cover?: string
-  folder?: string
 }
 
 export interface FilmRollSummary {
