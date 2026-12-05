@@ -31,7 +31,7 @@ const experience: Job[] = [
     roles: [
       {
         title: "Decision Engineer",
-        dates: "2026 – Present",
+        dates: "Nov 2026 – Present",
         description:
           "Building the software, data, and models that inform operational decisions for Fluidstack's AI cloud infrastructure.",
       },
@@ -43,7 +43,7 @@ const experience: Job[] = [
     roles: [
       {
         title: "Product Engineer",
-        dates: "Dec 2025 – 2026",
+        dates: "Dec 2025 – Nov 2026",
         description:
           "Led the vision and design of BETA's custom Manufacturing Execution System (MES), a suite of applications spanning manufacturing planning, shop-floor execution, and quality, owning both product direction and software architecture.",
         highlights: [
