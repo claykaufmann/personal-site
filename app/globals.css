@@ -49,7 +49,7 @@
 }
 
 :root {
-    --background: #f7f3ea; /* linen */
+    --background: #f3ede0; /* parchment */
     --foreground: oklch(0.145 0 0);
     --card: #f7f3ea;
     --card-foreground: oklch(0.145 0 0);
