@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "./auth";
+import { authConfigured, getAuth } from "./auth";
 
 /**
  * Comma-separated emails allowed to see film rolls, e.g.
@@ -21,7 +21,8 @@ export type FilmViewer =
   | { status: "allowed"; email: string; name: string };
 
 export async function getFilmViewer(): Promise<FilmViewer> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  if (!authConfigured) return { status: "signed-out" };
+  const session = await getAuth().api.getSession({ headers: await headers() });
   if (!session) return { status: "signed-out" };
 
   const { email, emailVerified, name } = session.user;

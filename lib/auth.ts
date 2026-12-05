@@ -29,13 +29,16 @@ if (process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) {
   };
 }
 
-export const enabledProviders = Object.keys(socialProviders) as Array<
-  "google" | "apple"
->;
+/** Sign-in only works once BETTER_AUTH_SECRET is set (see README). */
+export const authConfigured = Boolean(process.env.BETTER_AUTH_SECRET);
+
+export const enabledProviders = (
+  authConfigured ? Object.keys(socialProviders) : []
+) as Array<"google" | "apple">;
 
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
-export const auth = betterAuth({
+const createAuth = () => betterAuth({
   socialProviders,
   session: {
     expiresIn: THIRTY_DAYS,
@@ -45,3 +48,8 @@ export const auth = betterAuth({
   trustedOrigins: socialProviders.apple ? ["https://appleid.apple.com"] : [],
   plugins: [nextCookies()],
 });
+
+// Built on first use, so builds and pages without the env vars set don't
+// trip Better Auth's missing-secret error.
+let instance: ReturnType<typeof createAuth> | undefined;
+export const getAuth = () => (instance ??= createAuth());
