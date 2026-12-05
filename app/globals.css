@@ -48,12 +48,12 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+:root {
     --background: #f7f3ea; /* linen */
-    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
     --card: #f7f3ea;
-    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
     --popover: #f7f3ea;
-    --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
     --primary: oklch(0.205 0 0);
     --primary-foreground: oklch(0.985 0 0);
