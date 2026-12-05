@@ -21,6 +21,7 @@ type Role = {
 type Job = {
   company: string;
   location: string;
+  url?: string;
   roles: Role[];
 };
 
@@ -28,18 +29,20 @@ const experience: Job[] = [
   {
     company: "Fluidstack",
     location: "Remote",
+    url: "https://fluidstack.io",
     roles: [
       {
         title: "Decision Engineer",
         dates: "Nov 2026 – Present",
         description:
-          "Building the software, data, and models that inform operational decisions for Fluidstack's AI cloud infrastructure.",
+          "Building the software, data, and models behind manufacturing and supply chain decisions for Fluidstack's AI infrastructure buildout.",
       },
     ],
   },
   {
     company: "BETA Technologies",
     location: "Burlington, VT",
+    url: "https://beta.team",
     roles: [
       {
         title: "Product Engineer",
@@ -246,7 +249,19 @@ export default async function Home() {
                     <Briefcase className="size-5 text-muted-foreground" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="font-semibold">{job.company}</h3>
+                    <h3 className="font-semibold">
+                      {job.url ? (
+                        <Link
+                          href={job.url}
+                          target="_blank"
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {job.company}
+                        </Link>
+                      ) : (
+                        job.company
+                      )}
+                    </h3>
                     <p className="text-sm text-muted-foreground">{job.location}</p>
                     <div className="mt-4 space-y-5">
                       {job.roles.map((role) => (
