@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
+import { CloudinaryImage } from "@/components/cloudinary-image";
 import { ArrowLeft } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import {
@@ -60,7 +60,7 @@ export default async function FilmIndexPage() {
                   >
                     <div className="relative size-20 shrink-0 overflow-hidden rounded-md bg-muted sm:size-24">
                       {roll.coverImage ? (
-                        <Image
+                        <CloudinaryImage
                           src={roll.coverImage.url}
                           alt={roll.title}
                           fill

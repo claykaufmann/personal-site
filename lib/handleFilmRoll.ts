@@ -9,7 +9,7 @@ import type {
   FilmIndexIntro,
   Photo,
 } from '@/types/types'
-import { imageUrl, listPortfolioImages, CloudinaryResource } from './cloudinary'
+import { sourceUrl, listPortfolioImages, CloudinaryResource } from './cloudinary'
 
 /**
  * Film rolls are keyed by the date the roll was loaded:
@@ -71,7 +71,7 @@ const coverPhoto = (key: FilmRollKey, cover?: string): Photo | null => {
   if (!cover) return null
   const publicId = cover.includes('/') ? cover : `${filmRollFolder(key)}/${cover}`
   return {
-    url: imageUrl(publicId, { width: 1600, crop: 'fill' }),
+    url: sourceUrl(publicId, { aspectRatio: '3:2' }),
     width: 1600,
     height: 1067,
   }
@@ -80,7 +80,7 @@ const coverPhoto = (key: FilmRollKey, cover?: string): Photo | null => {
 const resourceToPhoto = (resource: CloudinaryResource): Photo => {
   const filename = resource.public_id.split('/').pop() ?? ''
   return {
-    url: imageUrl(resource.public_id, { width: 1600, crop: 'scale' }),
+    url: sourceUrl(resource.public_id),
     width: resource.width,
     height: resource.height,
     alt: filename.replace(/[-_]/g, ' '),

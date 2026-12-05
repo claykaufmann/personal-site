@@ -8,7 +8,7 @@ import {
   listPortfolioFolders,
   listPortfolioImages,
   getPortfolioHeader,
-  imageUrl,
+  sourceUrl,
   CloudinaryResource,
 } from './cloudinary'
 import fs from 'fs'
@@ -21,7 +21,7 @@ function resourceToPhoto(resource: CloudinaryResource): Photo {
   const alt = filename.replace(/[-_]/g, ' ')
 
   return {
-    url: imageUrl(resource.public_id, { width: 1600, crop: 'scale' }),
+    url: sourceUrl(resource.public_id),
     width: resource.width,
     height: resource.height,
     alt,

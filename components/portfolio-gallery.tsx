@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
-import Image from "next/image";
+import { CloudinaryImage } from "@/components/cloudinary-image";
 import type { Photo } from "@/types/types";
 
 interface PortfolioGalleryProps {
@@ -21,30 +21,10 @@ export function PortfolioGallery({ photos }: PortfolioGalleryProps) {
     document.body.style.height = "100svh";
     document.body.style.overflowY = "hidden";
 
-    const snapToNearest = () => {
-      const snapOffset = 0.1 * window.innerWidth; // matches 10vw paddingLeft
-      const items = Array.from(el.children) as HTMLElement[];
-      let nearest: HTMLElement | null = null;
-      let minDist = Infinity;
-      for (const item of items) {
-        const dist = Math.abs(el.scrollLeft - (item.offsetLeft - snapOffset));
-        if (dist < minDist) {
-          minDist = dist;
-          nearest = item;
-        }
-      }
-      if (nearest) {
-        el.scrollTo({ left: nearest.offsetLeft - snapOffset, behavior: "smooth" });
-      }
-    };
-
-    let snapTimer: ReturnType<typeof setTimeout>;
     const handleWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       e.preventDefault();
       el.scrollLeft += e.deltaY;
-      clearTimeout(snapTimer);
-      snapTimer = setTimeout(snapToNearest, 180);
     };
 
     const updateScroll = () => {
@@ -64,7 +44,6 @@ export function PortfolioGallery({ photos }: PortfolioGalleryProps) {
       document.body.style.overflowY = "";
       window.removeEventListener("wheel", handleWheel);
       el.removeEventListener("scroll", updateScroll);
-      clearTimeout(snapTimer);
     };
   }, []);
 
@@ -77,13 +56,15 @@ export function PortfolioGallery({ photos }: PortfolioGalleryProps) {
       >
         {photos.map((photo) => (
           <div key={photo.url} className="flex-none h-full py-4">
-            <Image
+            <CloudinaryImage
               src={photo.url}
               alt={photo.alt ?? ""}
               width={photo.width}
               height={photo.height}
               className="h-full w-auto object-contain rounded-sm"
-              sizes="auto"
+              // Rendered at the row height (60vh minus 2rem padding), so
+              // its width is that height times the photo's aspect ratio.
+              sizes={`calc((60vh - 2rem) * ${(photo.width / photo.height).toFixed(3)})`}
             />
           </div>
         ))}
