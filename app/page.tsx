@@ -6,7 +6,8 @@ import {
   Camera,
   ArrowRight,
 } from "lucide-react";
-import { getFeaturedImages, imageUrl } from "@/lib/cloudinary";
+import { getFeaturedImages, sourceUrl } from "@/lib/cloudinary";
+import { CloudinaryImage } from "@/components/cloudinary-image";
 
 export const revalidate = 3600;
 
@@ -137,8 +138,8 @@ export default async function Home() {
                 href="/photography"
                 className={`group relative aspect-[3/2] overflow-hidden rounded-lg ${i === 1 ? "hidden sm:block" : i === 2 ? "hidden md:block" : ""}`}
               >
-                <Image
-                  src={imageUrl(photo.public_id, { width: 800, height: 533, crop: "fill" })}
+                <CloudinaryImage
+                  src={sourceUrl(photo.public_id, { aspectRatio: "3:2" })}
                   alt={photo.public_id.split("/").pop()?.replace(/[-_]/g, " ") ?? "Featured photograph"}
                   fill
                   className="object-cover transition-transform duration-300 group-hover:scale-105"

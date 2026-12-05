@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
-import Image from "next/image";
+import { CloudinaryImage } from "@/components/cloudinary-image";
 import type { Photo } from "@/types/types";
 
 interface PortfolioGalleryProps {
@@ -77,13 +77,15 @@ export function PortfolioGallery({ photos }: PortfolioGalleryProps) {
       >
         {photos.map((photo) => (
           <div key={photo.url} className="flex-none h-full py-4">
-            <Image
+            <CloudinaryImage
               src={photo.url}
               alt={photo.alt ?? ""}
               width={photo.width}
               height={photo.height}
               className="h-full w-auto object-contain rounded-sm"
-              sizes="auto"
+              // Rendered at the row height (60vh minus 2rem padding), so
+              // its width is that height times the photo's aspect ratio.
+              sizes={`calc((60vh - 2rem) * ${(photo.width / photo.height).toFixed(3)})`}
             />
           </div>
         ))}

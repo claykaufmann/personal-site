@@ -89,6 +89,22 @@ export function imageUrl(
 }
 
 /**
+ * Cloudinary URL with no size baked in, for use with <CloudinaryImage>,
+ * which adds the width (and quality/format) per srcset entry. Pass
+ * `aspectRatio` (e.g. "3:2") to crop to that shape.
+ */
+export function sourceUrl(
+  publicId: string,
+  options: { aspectRatio?: string } = {}
+): string {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME
+  const crop = options.aspectRatio
+    ? `c_fill,ar_${options.aspectRatio},g_auto/`
+    : ''
+  return `https://res.cloudinary.com/${cloudName}/image/upload/${crop}${publicId}`
+}
+
+/**
  * Generate a thumbnail URL (400px wide, auto height).
  */
 export function thumbnailUrl(publicId: string): string {
