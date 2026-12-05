@@ -23,7 +23,7 @@ const subtitle = (roll: FilmRollSummary) =>
 export default async function FilmIndexPage() {
   const viewer = await requireFilmAccess("/photography/film");
   const intro = getFilmIndexIntro();
-  const rolls = getAllFilmRolls();
+  const rolls = await getAllFilmRolls();
 
   return (
     <section className="py-20">
