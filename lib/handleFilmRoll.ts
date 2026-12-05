@@ -33,13 +33,22 @@ export type FilmRollKey = { year: string; roll: string }
 /**
  * Film scans are private, so they're served through /film-image (which
  * checks the viewer's session) rather than from a public Cloudinary URL.
+ *
+ *   /film-image/<YYYY>/<MM-DD>/<publicId>
+ *
+ * The roll is part of the path because Cloudinary accounts with dynamic
+ * folders give assets public IDs without the folder in them (e.g.
+ * "KaufmanAA001_ryafue"), so the route can't tell a scan's roll from its ID.
+ * The route only serves IDs that are actually in that roll's folder.
  * Pass `aspectRatio` (e.g. "3:2") to crop to that shape.
  */
 const filmImageUrl = (
+  key: FilmRollKey,
   publicId: string,
   options: { aspectRatio?: string } = {}
 ) =>
-  `${FILM_IMAGE_PREFIX}${publicId}` +
+  `${FILM_IMAGE_PREFIX}${key.year}/${key.roll}/` +
+  publicId.split('/').map(encodeURIComponent).join('/') +
   (options.aspectRatio ? `?ar=${encodeURIComponent(options.aspectRatio)}` : '')
 
 const isValidKey = ({ year, roll }: FilmRollKey) =>
@@ -83,18 +92,21 @@ const normalizeDate = (value: unknown): string | undefined => {
 /** `cover` is a filename inside the roll's folder, or a full public ID. */
 const coverPhoto = (key: FilmRollKey, cover?: string): Photo | null => {
   if (!cover) return null
-  const publicId = cover.includes('/') ? cover : `${filmRollFolder(key)}/${cover}`
+  // The /film-image route resolves a bare filename against the roll folder.
   return {
-    url: filmImageUrl(publicId, { aspectRatio: '3:2' }),
+    url: filmImageUrl(key, cover, { aspectRatio: '3:2' }),
     width: 1600,
     height: 1067,
   }
 }
 
-const resourceToPhoto = (resource: CloudinaryResource): Photo => {
+const resourceToPhoto = (
+  key: FilmRollKey,
+  resource: CloudinaryResource
+): Photo => {
   const filename = resource.public_id.split('/').pop() ?? ''
   return {
-    url: filmImageUrl(resource.public_id),
+    url: filmImageUrl(key, resource.public_id),
     width: resource.width,
     height: resource.height,
     alt: filename.replace(/[-_]/g, ' '),
@@ -111,7 +123,7 @@ const getFilmRollPhotos = async (key: FilmRollKey): Promise<Photo[]> => {
   const folder = filmRollFolder(key)
   try {
     const resources = await listFolderCached(folder)
-    return resources.map(resourceToPhoto)
+    return resources.map((r) => resourceToPhoto(key, r))
   } catch (e) {
     console.error(`Failed to load film roll folder "${folder}"`, e)
     return []
@@ -125,6 +137,25 @@ const listFolderCached = unstable_cache(
   ['film-roll-folder'],
   { revalidate: 3600 }
 )
+
+/**
+ * Resolve a requested scan to a public ID in the roll's Cloudinary folder,
+ * or null if it isn't one. Accepts the exact public ID, or a filename that
+ * sits under the folder (fixed-folder accounts, `cover: frame-07`).
+ */
+export const resolveFilmRollImage = async (
+  key: FilmRollKey,
+  requested: string
+): Promise<string | null> => {
+  if (!isValidKey(key) || !readRoll(key)) return null
+  const folder = filmRollFolder(key)
+  const resources = await listFolderCached(folder)
+  const ids = new Set(resources.map((r) => r.public_id))
+  for (const id of [requested, `${folder}/${requested}`]) {
+    if (ids.has(id)) return id
+  }
+  return null
+}
 
 export const getFilmRollKeys = (): FilmRollKey[] => {
   if (!fs.existsSync(filmDir)) return []

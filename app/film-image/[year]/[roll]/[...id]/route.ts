@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cloudinary } from "@/lib/cloudinary";
 import { getFilmViewer } from "@/lib/film-access";
+import { resolveFilmRollImage } from "@/lib/handleFilmRoll";
 
 /**
  * Serves film scans to signed-in, allowed viewers only.
  *
- *   /film-image/film/<YYYY>/<MM-DD>/<file>?w=1200[&ar=3:2][&q=auto:best]
+ *   /film-image/<YYYY>/<MM-DD>/<publicId>?w=1200[&ar=3:2][&q=auto:best]
+ *
+ * Only public IDs found in that roll's Cloudinary folder are served. The
+ * roll is in the path because dynamic-folder accounts give assets public
+ * IDs without their folder, so the ID alone can't be checked.
  *
  * The scans are stored on Cloudinary as "authenticated" assets, which have
  * no public URL. This route checks the session, builds a signed Cloudinary
@@ -18,7 +23,14 @@ import { getFilmViewer } from "@/lib/film-access";
 
 const AR_RE = /^\d{1,2}:\d{1,2}$/;
 const Q_RE = /^(auto(:(best|good|eco|low))?|\d{1,3})$/;
-const ID_RE = /^film\/\d{4}\/[\w-]+\/[\w.-]+$/;
+
+const safeDecode = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
 
 const clampWidth = (w: string | null) => {
   const n = Number.parseInt(w ?? "", 10);
@@ -27,15 +39,19 @@ const clampWidth = (w: string | null) => {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string[] }> }
+  { params }: { params: Promise<{ year: string; roll: string; id: string[] }> }
 ) {
   const viewer = await getFilmViewer();
   if (viewer.status !== "allowed") {
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const publicId = (await params).id.join("/");
-  if (!ID_RE.test(publicId)) {
+  const { year, roll, id } = await params;
+  const requested = id.map(safeDecode).join("/");
+  const publicId = await resolveFilmRollImage({ year, roll }, requested).catch(
+    () => null
+  );
+  if (!publicId) {
     return new NextResponse("Not found", { status: 404 });
   }
 
