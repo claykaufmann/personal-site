@@ -1,6 +1,7 @@
 import type { ImageLoaderProps } from 'next/image'
 
 const UPLOAD_MARKER = '/image/upload/'
+export const FILM_IMAGE_PREFIX = '/film-image/'
 
 // A Cloudinary transformation segment, e.g. "c_fill,ar_3:2,g_auto".
 const TRANSFORM_SEGMENT = /^[a-z]{1,3}_[^,/]+(,[a-z]{1,3}_[^,/]+)*$/
@@ -18,6 +19,13 @@ const TRANSFORM_SEGMENT = /^[a-z]{1,3}_[^,/]+(,[a-z]{1,3}_[^,/]+)*$/
  * grain intact.
  */
 export function cloudinaryLoader({ src, width, quality }: ImageLoaderProps): string {
+  // Private film scans go through /film-image, which takes the size as
+  // query params and fetches from Cloudinary server-side.
+  if (src.startsWith(FILM_IMAGE_PREFIX)) {
+    const sep = src.includes('?') ? '&' : '?'
+    return `${src}${sep}w=${width}${quality ? `&q=${quality}` : ''}`
+  }
+
   const at = src.indexOf(UPLOAD_MARKER)
   if (at === -1) return src
 

@@ -9,8 +9,8 @@ import {
   getFilmIndexIntro,
 } from "@/lib/handleFilmRoll";
 import type { FilmRollSummary } from "@/types/types";
-
-export const revalidate = 3600;
+import { requireFilmAccess } from "@/lib/film-access";
+import { SignedInAs } from "@/components/signed-in-as";
 
 export const metadata: Metadata = {
   title: "Film | Clay Kaufmann",
@@ -21,19 +21,23 @@ const subtitle = (roll: FilmRollSummary) =>
   [roll.camera, roll.stock].filter(Boolean).join(" · ");
 
 export default async function FilmIndexPage() {
+  const viewer = await requireFilmAccess("/photography/film");
   const intro = getFilmIndexIntro();
   const rolls = getAllFilmRolls();
 
   return (
     <section className="py-20">
       <div className="mx-auto max-w-3xl px-6">
-        <Link
-          href="/photography"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="size-4" />
-          Back to Photography
-        </Link>
+        <div className="flex items-center justify-between gap-4">
+          <Link
+            href="/photography"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ArrowLeft className="size-4" />
+            Back to Photography
+          </Link>
+          <SignedInAs email={viewer.email} />
+        </div>
 
         <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl lowercase">
           {intro.title}

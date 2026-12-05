@@ -9,7 +9,9 @@ import type {
   FilmIndexIntro,
   Photo,
 } from '@/types/types'
-import { sourceUrl, listPortfolioImages, CloudinaryResource } from './cloudinary'
+import { unstable_cache } from 'next/cache'
+import { listPortfolioImages, CloudinaryResource } from './cloudinary'
+import { FILM_IMAGE_PREFIX } from './cloudinary-loader'
 
 /**
  * Film rolls are keyed by the date the roll was loaded:
@@ -27,6 +29,18 @@ const YEAR_RE = /^\d{4}$/
 const ROLL_RE = /^(\d{2})-(\d{2})(?:-[a-z0-9]+)?$/
 
 export type FilmRollKey = { year: string; roll: string }
+
+/**
+ * Film scans are private, so they're served through /film-image (which
+ * checks the viewer's session) rather than from a public Cloudinary URL.
+ * Pass `aspectRatio` (e.g. "3:2") to crop to that shape.
+ */
+const filmImageUrl = (
+  publicId: string,
+  options: { aspectRatio?: string } = {}
+) =>
+  `${FILM_IMAGE_PREFIX}${publicId}` +
+  (options.aspectRatio ? `?ar=${encodeURIComponent(options.aspectRatio)}` : '')
 
 const isValidKey = ({ year, roll }: FilmRollKey) =>
   YEAR_RE.test(year) && ROLL_RE.test(roll)
@@ -71,7 +85,7 @@ const coverPhoto = (key: FilmRollKey, cover?: string): Photo | null => {
   if (!cover) return null
   const publicId = cover.includes('/') ? cover : `${filmRollFolder(key)}/${cover}`
   return {
-    url: sourceUrl(publicId, { aspectRatio: '3:2' }),
+    url: filmImageUrl(publicId, { aspectRatio: '3:2' }),
     width: 1600,
     height: 1067,
   }
@@ -80,7 +94,7 @@ const coverPhoto = (key: FilmRollKey, cover?: string): Photo | null => {
 const resourceToPhoto = (resource: CloudinaryResource): Photo => {
   const filename = resource.public_id.split('/').pop() ?? ''
   return {
-    url: sourceUrl(resource.public_id),
+    url: filmImageUrl(resource.public_id),
     width: resource.width,
     height: resource.height,
     alt: filename.replace(/[-_]/g, ' '),
@@ -96,13 +110,21 @@ const getFilmRollPhotos = async (key: FilmRollKey): Promise<Photo[]> => {
   if (!process.env.CLOUDINARY_CLOUD_NAME) return []
   const folder = filmRollFolder(key)
   try {
-    const resources = await listPortfolioImages(folder)
+    const resources = await listFolderCached(folder)
     return resources.map(resourceToPhoto)
   } catch (e) {
     console.error(`Failed to load film roll folder "${folder}"`, e)
     return []
   }
 }
+
+// Roll pages render per request now (they check the viewer's login), so
+// keep the Cloudinary folder listing cached for an hour like before.
+const listFolderCached = unstable_cache(
+  (folder: string) => listPortfolioImages(folder),
+  ['film-roll-folder'],
+  { revalidate: 3600 }
+)
 
 export const getFilmRollKeys = (): FilmRollKey[] => {
   if (!fs.existsSync(filmDir)) return []

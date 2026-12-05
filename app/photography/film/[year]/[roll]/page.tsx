@@ -3,31 +3,25 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
-import {
-  formatRollDate,
-  getFilmRoll,
-  getFilmRollKeys,
-} from "@/lib/handleFilmRoll";
+import { formatRollDate, getFilmRoll } from "@/lib/handleFilmRoll";
 import { PortfolioGallery } from "@/components/portfolio-gallery";
+import { requireFilmAccess } from "@/lib/film-access";
 
-export const revalidate = 3600;
-
-// Every roll is a markdown file at film/<year>/<MM-DD>.md, so all valid
-// paths are known at build time. Anything else is a 404.
-export const dynamicParams = false;
-
+// Rolls are private, so pages render per request after the login check
+// instead of being prebuilt. Unknown rolls still 404 (getFilmRoll -> null).
 type Params = { year: string; roll: string };
 
-export function generateStaticParams() {
-  return getFilmRollKeys();
-}
+const rollPath = ({ year, roll }: Params) =>
+  `/photography/film/${encodeURIComponent(year)}/${encodeURIComponent(roll)}`;
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<Params>;
 }): Promise<Metadata> {
-  const roll = await getFilmRoll(await params);
+  const p = await params;
+  await requireFilmAccess(rollPath(p));
+  const roll = await getFilmRoll(p);
   if (!roll) return {};
 
   const description = [roll.camera, roll.stock, roll.location]
@@ -45,7 +39,9 @@ export default async function FilmRollPage({
 }: {
   params: Promise<Params>;
 }) {
-  const roll = await getFilmRoll(await params);
+  const p = await params;
+  await requireFilmAccess(rollPath(p));
+  const roll = await getFilmRoll(p);
   if (!roll) notFound();
 
   const date = formatRollDate(roll.date);
