@@ -242,7 +242,7 @@ export default async function Home() {
             {experience.map((job) => (
               <div
                 key={job.company}
-                className="rounded-lg border border-border bg-[#f3ede0] p-6 dark:bg-card"
+                className="rounded-lg border border-border bg-card p-6"
               >
                 <div className="flex items-start gap-4">
                   <div className="mt-1 hidden sm:block">
@@ -300,7 +300,7 @@ export default async function Home() {
             {education.map((edu) => (
               <div
                 key={edu.degree}
-                className="rounded-lg border border-border bg-[#f3ede0] p-6 dark:bg-card"
+                className="rounded-lg border border-border bg-card p-6"
               >
                 <div className="flex items-start gap-4">
                   <div className="mt-1 hidden sm:block">
