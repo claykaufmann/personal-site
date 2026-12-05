@@ -24,3 +24,36 @@ The site is hosted on Vercel, connected to this GitHub repo.
 
 Environment variables (see `.env.example`) are set in the Vercel project
 settings rather than committed to the repo.
+
+## Private film rolls
+Everything under `/photography/film` needs a login. Visitors sign in with
+Google (or Apple, if configured), and only emails listed in
+`FILM_ALLOWED_EMAILS` can see the rolls. There is no database: the session
+is an encrypted cookie ([Better Auth](https://better-auth.com) stateless mode).
+
+**Setup**
+1. Set `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL`
+   and `FILM_ALLOWED_EMAILS` in Vercel.
+2. Google: create an OAuth client ID (type "Web application") in the Google
+   Cloud console. Add `https://<your-domain>/api/auth/callback/google`
+   (and `http://localhost:3000/api/auth/callback/google` for local dev) as an
+   authorized redirect URI, then set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+3. Apple (optional): create a Services ID with Sign in with Apple, return URL
+   `https://<your-domain>/api/auth/callback/apple`, and generate the client
+   secret JWT from your key (it expires after at most 6 months). Note that
+   people who pick "Hide my email" sign in with a relay address, which is
+   what has to go on the allowlist.
+
+To change who has access, edit `FILM_ALLOWED_EMAILS` and redeploy.
+
+**Keeping the scans private.** Film scans are served through `/film-image/…`,
+which checks the login and fetches from Cloudinary server-side. For that to
+actually protect them, the scans must be Cloudinary "authenticated" assets
+rather than public "upload" ones. After uploading a roll, run:
+
+```sh
+node --env-file=.env.local scripts/protect-film-images.mjs          # dry run
+node --env-file=.env.local scripts/protect-film-images.mjs --apply
+```
+
+(Or upload with an upload preset whose delivery type is "authenticated".)
