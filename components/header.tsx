@@ -13,6 +13,8 @@ import {
   SheetTitle,
   SheetClose,
 } from "@/components/ui/sheet";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { cn } from "@/lib/utils";
 
 const navLinks = [
   { href: "/#about", label: "About" },
@@ -22,16 +24,18 @@ const navLinks = [
 export function Header() {
   const pathname = usePathname();
   const isHome = pathname === "/";
-  const [visible, setVisible] = useState(!isHome);
+  // Over the home page splash the bar is transparent with white text;
+  // once scrolled past it (or on any other page) it gets its normal background.
+  const [overHero, setOverHero] = useState(isHome);
 
   useEffect(() => {
     if (!isHome) {
-      setVisible(true);
+      setOverHero(false);
       return;
     }
 
     const handleScroll = () => {
-      setVisible(window.scrollY > 50);
+      setOverHero(window.scrollY <= 50);
     };
 
     handleScroll();
@@ -39,11 +43,18 @@ export function Header() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [isHome]);
 
+  const toggleClass = overHero
+    ? "text-white/90 hover:bg-white/10 hover:text-white"
+    : "text-muted-foreground hover:bg-muted hover:text-foreground";
+
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-sm border-b border-border transition-transform duration-300 ${
-        visible ? "translate-y-0" : "-translate-y-full"
-      }`}
+      className={cn(
+        "fixed top-0 left-0 right-0 z-40 border-b transition-colors duration-300",
+        overHero
+          ? "border-transparent bg-transparent text-white"
+          : "border-border bg-background/80 text-foreground backdrop-blur-sm"
+      )}
     >
       <nav className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
         <Link href="/" className="text-lg font-semibold tracking-tight">
@@ -56,20 +67,36 @@ export function Header() {
             <li key={link.href}>
               <Link
                 href={link.href}
-                className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                className={cn(
+                  "text-sm transition-colors",
+                  overHero
+                    ? "text-white/90 hover:text-white"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
               >
                 {link.label}
               </Link>
             </li>
           ))}
+          <li>
+            <ThemeToggle className={toggleClass} />
+          </li>
         </ul>
 
         {/* Mobile hamburger — CSS-only hide on desktop */}
-        <div className="md:hidden">
+        <div className="flex items-center gap-1 md:hidden">
+          <ThemeToggle className={toggleClass} />
           <Sheet>
             <SheetTrigger
               render={
-                <Button variant="ghost" size="icon" aria-label="Open menu" />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Open menu"
+                  className={cn(
+                    overHero && "text-white hover:bg-white/10 hover:text-white"
+                  )}
+                />
               }
             >
               <Menu className="size-5" />
