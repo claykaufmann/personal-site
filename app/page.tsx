@@ -234,7 +234,8 @@ export default async function Home() {
 
       {/* Experience Section */}
       < section id="experience" className="scroll-mt-16 bg-background py-20" >
-        <div className="mx-auto max-w-3xl px-6">
+        <div className="mx-auto grid max-w-6xl gap-16 px-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-10">
+          <div>
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
             Experience
           </h2>
@@ -292,8 +293,11 @@ export default async function Home() {
             ))}
           </div>
 
+          </div>
+
           {/* Education */}
-          <h2 className="mt-16 text-3xl font-bold tracking-tight sm:text-4xl">
+          <div>
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
             Education
           </h2>
           <div className="mt-10 space-y-6">
@@ -321,6 +325,7 @@ export default async function Home() {
                 </div>
               </div>
             ))}
+          </div>
           </div>
         </div>
       </section >
