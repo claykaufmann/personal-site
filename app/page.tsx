@@ -195,7 +195,7 @@ export default async function Home() {
       {/* Photography Section */}
       < section
         id="photography"
-        className="scroll-mt-16 bg-muted/40 py-20"
+        className="scroll-mt-16 border-y border-border bg-background py-20 dark:bg-muted/40"
       >
         <div className="mx-auto max-w-5xl px-6">
           <div className="flex items-center justify-between">
