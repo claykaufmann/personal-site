@@ -7,19 +7,19 @@ import {
 import fs from 'fs'
 import { join } from 'path'
 
-const digitalConfigPath = join(process.cwd(), 'portfolios', 'digital.json')
+const selectedConfigPath = join(process.cwd(), 'portfolios', 'selected.json')
 
-interface DigitalConfig {
+interface SelectedConfig {
   title: string
   description: string
-  /** Cloudinary folder the digital portfolio's photos are read from. */
+  /** Cloudinary folder the selected portfolio's photos are read from. */
   folder: string
 }
 
-export const getDigitalConfig = (): DigitalConfig => {
-  const data = JSON.parse(fs.readFileSync(digitalConfigPath, 'utf8'))
+export const getSelectedConfig = (): SelectedConfig => {
+  const data = JSON.parse(fs.readFileSync(selectedConfigPath, 'utf8'))
   return {
-    title: data.title ?? 'Digital',
+    title: data.title ?? 'Selected',
     description: data.description ?? '',
     folder: data.folder ?? 'best',
   }
@@ -37,13 +37,13 @@ function resourceToPhoto(resource: CloudinaryResource): Photo {
   }
 }
 
-export const getDigitalPortfolio = async (): Promise<PortfolioInfo> => {
-  const { title, description, folder } = getDigitalConfig()
+export const getSelectedPortfolio = async (): Promise<PortfolioInfo> => {
+  const { title, description, folder } = getSelectedConfig()
   const resources = await listPortfolioImages(folder)
 
   return {
     title,
-    slug: 'digital',
+    slug: 'selected',
     description,
     photos: resources.map(resourceToPhoto),
   }

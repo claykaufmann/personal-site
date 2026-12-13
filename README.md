@@ -28,9 +28,9 @@ settings rather than committed to the repo.
 ## Photography
 The photography page has two parts:
 
-- **Digital** (`/photography/digital`): one public gallery of my favorite
+- **Selected** (`/photography/selected`): one public gallery of my favorite
   photos. It shows every image in the Cloudinary folder named in
-  `portfolios/digital.json` (`"folder"`, currently `best`), sorted by file
+  `portfolios/selected.json` (`"folder"`, currently `best`), sorted by file
   name. To add or remove a photo, add it to or remove it from that folder.
   To feature a film frame here, upload a regular (public) copy of the scan
   into that folder; don't move the original out of the film roll, since

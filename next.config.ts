@@ -9,11 +9,11 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // The old portfolios were folded into one "digital" page.
+  // The old portfolios were folded into one "selected" page.
   async redirects() {
     return ["best", "black-white", "natl-parks"].map((slug) => ({
       source: `/photography/${slug}`,
-      destination: "/photography/digital",
+      destination: "/photography/selected",
       permanent: false,
     }));
   },

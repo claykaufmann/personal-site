@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { getDigitalConfig, getDigitalPortfolio } from "@/lib/handlePortfolio";
+import { getSelectedConfig, getSelectedPortfolio } from "@/lib/handlePortfolio";
 import { PortfolioGallery } from "@/components/portfolio-gallery";
 
 export const revalidate = 3600;
 
 export function generateMetadata(): Metadata {
-  const { title, description } = getDigitalConfig();
+  const { title, description } = getSelectedConfig();
   return {
     title: `${title} | Clay Kaufmann`,
     description,
   };
 }
 
-export default async function DigitalPortfolioPage() {
-  const portfolio = await getDigitalPortfolio();
+export default async function SelectedPortfolioPage() {
+  const portfolio = await getSelectedPortfolio();
 
   return (
     <section className="pt-6 pb-4">

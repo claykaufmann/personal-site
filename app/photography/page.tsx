@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { getDigitalConfig } from "@/lib/handlePortfolio";
+import { getSelectedConfig } from "@/lib/handlePortfolio";
 
 export const metadata: Metadata = {
   title: "Photography | Clay Kaufmann",
@@ -9,13 +9,13 @@ export const metadata: Metadata = {
 };
 
 export default function PortfolioPage() {
-  const digital = getDigitalConfig();
+  const selected = getSelectedConfig();
 
   const entries = [
     {
-      href: "/photography/digital",
-      title: digital.title,
-      description: digital.description,
+      href: "/photography/selected",
+      title: selected.title,
+      description: selected.description,
     },
     {
       href: "/photography/film",
