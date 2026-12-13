@@ -21,6 +21,13 @@ export type AccessRow = {
   created_at: Date;
 };
 
+/**
+ * Advisory lock keys. Each one serializes a check-then-write that would
+ * otherwise race: the pending cap, and "at most one email a day".
+ */
+const LOCK_PENDING_CAP = 7_302_601;
+const LOCK_NOTIFY = 7_302_602;
+
 const db = () => {
   const sql = getSql();
   if (!sql) throw new Error("DATABASE_URL is not set");
@@ -45,8 +52,9 @@ export async function countPending(): Promise<number> {
 }
 
 /**
- * One statement, so double submits and bursts can't race past the limits:
- * returns "created", "exists" (any row for this email) or "paused" (cap).
+ * One transaction holding an advisory lock, so double submits and bursts
+ * can't race past the limits: returns "created", "exists" (any row for this
+ * email) or "paused" (pending cap reached).
  */
 export async function insertRequest(r: {
   email: string;
@@ -55,12 +63,15 @@ export async function insertRequest(r: {
   note: string | null;
 }): Promise<"created" | "exists" | "paused"> {
   const sql = db();
-  const inserted = await sql`
-    insert into film_access (email, name, provider, status, note, requested_at)
-    select ${r.email}, ${r.name}, ${r.provider}, 'pending', ${r.note}, now()
-    where (select count(*) from film_access where status = 'pending') < ${PENDING_CAP}
-    on conflict (email) do nothing
-    returning email`;
+  const [, inserted] = await sql.transaction([
+    sql`select pg_advisory_xact_lock(${LOCK_PENDING_CAP})`,
+    sql`
+      insert into film_access (email, name, provider, status, note, requested_at)
+      select ${r.email}, ${r.name}, ${r.provider}, 'pending', ${r.note}, now()
+      where (select count(*) from film_access where status = 'pending') < ${PENDING_CAP}
+      on conflict (email) do nothing
+      returning email`,
+  ]);
   if (inserted.length > 0) return "created";
   return (await getAccessRow(r.email)) ? "exists" : "paused";
 }
@@ -73,18 +84,22 @@ export async function cancelOwnRequest(email: string) {
 
 /**
  * Claims every not-yet-emailed pending request for the admin email, unless
- * an email already went out in the last NOTIFY_EVERY_HOURS. Claiming in one
- * statement means two requests at once can't both send.
+ * an email already went out in the last NOTIFY_EVERY_HOURS. The advisory
+ * lock means two requests at once can't both claim (and both send).
  */
 export async function claimRequestsToNotify(): Promise<AccessRow[]> {
-  const rows = await db()`
-    update film_access set notified_at = now()
-    where status = 'pending' and notified_at is null
-      and not exists (
-        select 1 from film_access
-        where notified_at > now() - make_interval(hours => ${NOTIFY_EVERY_HOURS})
-      )
-    returning *`;
+  const sql = db();
+  const [, rows] = await sql.transaction([
+    sql`select pg_advisory_xact_lock(${LOCK_NOTIFY})`,
+    sql`
+      update film_access set notified_at = now()
+      where status = 'pending' and notified_at is null
+        and not exists (
+          select 1 from film_access
+          where notified_at > now() - make_interval(hours => ${NOTIFY_EVERY_HOURS})
+        )
+      returning *`,
+  ]);
   return (rows as AccessRow[]).sort(
     (a, b) => +(a.requested_at ?? 0) - +(b.requested_at ?? 0)
   );
@@ -136,11 +151,16 @@ export async function deleteClosedRow(email: string) {
     where email = ${email} and status in ('denied', 'revoked')`;
 }
 
-/** "Add someone": approve an email directly. */
-export async function addManualGrant(email: string) {
+/**
+ * "Add someone": approve an email directly. Returns the row as it was
+ * before (null if new), so a pending requester can still be told.
+ */
+export async function addManualGrant(email: string): Promise<AccessRow | null> {
+  const before = await getAccessRow(email);
   await db()`
     insert into film_access (email, provider, status, decided_at)
     values (${email}, 'manual', 'approved', now())
     on conflict (email) do update
       set status = 'approved', decided_at = now(), updated_at = now()`;
+  return before;
 }

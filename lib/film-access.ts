@@ -11,6 +11,7 @@ import {
   guessProvider,
   normalizeEmail,
   parseEmailList,
+  safeNext,
 } from "./film-access-rules";
 
 /**
@@ -32,12 +33,14 @@ export const envAllowedEmails = () =>
 
 /**
  * The approved emails, cached across requests (the image route runs this
- * for every scan). Every write calls revalidateTag(FILM_GRANTS_TAG).
+ * for every scan). Every dashboard write calls revalidateTag(FILM_GRANTS_TAG);
+ * the 5-minute expiry also picks up changes made outside the dashboard,
+ * such as scripts/db-migrate.mjs or a manual SQL edit.
  */
 const cachedApprovedEmails = unstable_cache(
   listApprovedEmails,
   [FILM_GRANTS_TAG],
-  { tags: [FILM_GRANTS_TAG] }
+  { tags: [FILM_GRANTS_TAG], revalidate: 300 }
 );
 
 /** null when the database is unset or unreachable; errors aren't cached. */
@@ -103,11 +106,7 @@ export async function getRequester() {
   };
 }
 
-/** Only same-site paths, so ?next= can't send people off-site. */
-export const safeNext = (next: unknown, fallback = "/photography/film") =>
-  typeof next === "string" && next.startsWith("/") && !next.startsWith("//")
-    ? next
-    : fallback;
+export { safeNext };
 
 /**
  * Call at the top of every film page (and its generateMetadata). Sends

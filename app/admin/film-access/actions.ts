@@ -8,7 +8,12 @@ import {
   deleteClosedRow,
   setStatus,
 } from "@/lib/film-access-db";
-import { looksLikeEmail, normalizeEmail } from "@/lib/film-access-rules";
+import type { AccessRow } from "@/lib/film-access-db";
+import {
+  looksLikeEmail,
+  normalizeEmail,
+  shouldSendApprovedEmail,
+} from "@/lib/film-access-rules";
 import { sendApprovedEmail } from "@/lib/film-mail";
 
 /** Every action re-checks the admin, writes one row and clears the cache. */
@@ -22,6 +27,20 @@ async function adminWrite(form: FormData, write: (email: string) => Promise<void
   revalidatePath("/admin/film-access");
 }
 
+/**
+ * Tell people who asked, once: on approving a pending or denied request,
+ * however it's approved. Nothing is sent on deny, revoke, re-approving a
+ * revoked person (they were told the first time) or adding someone new.
+ */
+function notifyApproved(email: string, before: AccessRow | null) {
+  if (!before || !shouldSendApprovedEmail(before)) return;
+  after(() =>
+    sendApprovedEmail(email, before.name).catch((err) =>
+      console.error("film access: approval email failed", err)
+    )
+  );
+}
+
 export async function approve(form: FormData) {
   await adminWrite(form, async (email) => {
     const before = await setStatus(email, "approved", [
@@ -29,14 +48,7 @@ export async function approve(form: FormData) {
       "denied",
       "revoked",
     ]);
-    // Tell people who asked; nothing is sent on deny, revoke or manual adds.
-    if (before?.requested_at && before.provider !== "manual") {
-      after(() =>
-        sendApprovedEmail(email, before.name).catch((err) =>
-          console.error("film access: approval email failed", err)
-        )
-      );
-    }
+    notifyApproved(email, before);
   });
 }
 
@@ -57,5 +69,7 @@ export async function reopen(form: FormData) {
 }
 
 export async function addSomeone(form: FormData) {
-  await adminWrite(form, addManualGrant);
+  await adminWrite(form, async (email) => {
+    notifyApproved(email, await addManualGrant(email));
+  });
 }

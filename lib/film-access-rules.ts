@@ -76,3 +76,35 @@ export function guessProvider(
     ? "apple"
     : "google";
 }
+
+/**
+ * Only same-site paths, so ?next= can't send people off-site. Browsers
+ * treat a backslash like "/" and drop tabs and newlines, so "/\evil.com" or
+ * "/\t/evil.com" would become "//evil.com": reject those characters too,
+ * then check the resolved origin.
+ */
+export function safeNext(next: unknown, fallback = "/photography/film") {
+  if (typeof next !== "string" || !next.startsWith("/")) return fallback;
+  if (next.startsWith("//") || /[\\\u0000-\u001f\u007f]/.test(next)) return fallback;
+  try {
+    const base = "https://site.invalid";
+    const url = new URL(next, base);
+    return url.origin === base ? next : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Send "you're in" when a request that was never approved becomes approved:
+ * a pending or denied row from a real sign-in. A revoked person was told
+ * when first approved, so re-approving them sends nothing.
+ */
+export const shouldSendApprovedEmail = (before: {
+  status: AccessStatus;
+  provider: AccessProvider;
+  requested_at: Date | null;
+}) =>
+  before.requested_at !== null &&
+  (before.provider === "google" || before.provider === "apple") &&
+  (before.status === "pending" || before.status === "denied");

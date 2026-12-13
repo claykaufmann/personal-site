@@ -5,6 +5,8 @@ import {
   guessProvider,
   NOTE_MAX,
   parseEmailList,
+  safeNext,
+  shouldSendApprovedEmail,
   type AccessInput,
 } from "./film-access-rules";
 
@@ -99,5 +101,48 @@ describe("guessProvider", () => {
   it("falls back to Apple's relay domain", () => {
     expect(guessProvider([], "x@privaterelay.appleid.com")).toBe("apple");
     expect(guessProvider([], "x@gmail.com")).toBe("google");
+  });
+});
+
+describe("safeNext", () => {
+  it("keeps same-site paths", () => {
+    expect(safeNext("/photography/film/2026/01-01")).toBe(
+      "/photography/film/2026/01-01"
+    );
+    expect(safeNext("/signin?next=%2Fx")).toBe("/signin?next=%2Fx");
+  });
+  it.each([
+    "//evil.com",
+    "/\\evil.com",
+    "/\\/evil.com",
+    "/\t/evil.com",
+    "/\n/evil.com",
+    "https://evil.com",
+    "evil.com",
+    "",
+    undefined,
+    ["/a"],
+  ])("rejects %j", (next) => {
+    expect(safeNext(next)).toBe("/photography/film");
+  });
+});
+
+describe("shouldSendApprovedEmail", () => {
+  const req = { provider: "google" as const, requested_at: new Date() };
+  it("emails pending and denied requesters", () => {
+    expect(shouldSendApprovedEmail({ ...req, status: "pending" })).toBe(true);
+    expect(shouldSendApprovedEmail({ ...req, status: "denied" })).toBe(true);
+  });
+  it("doesn't email a re-approved revoke or an already-approved row", () => {
+    expect(shouldSendApprovedEmail({ ...req, status: "revoked" })).toBe(false);
+    expect(shouldSendApprovedEmail({ ...req, status: "approved" })).toBe(false);
+  });
+  it("doesn't email manual or imported grants", () => {
+    expect(
+      shouldSendApprovedEmail({ status: "denied", provider: "manual", requested_at: null })
+    ).toBe(false);
+    expect(
+      shouldSendApprovedEmail({ status: "pending", provider: "env_import", requested_at: null })
+    ).toBe(false);
   });
 });

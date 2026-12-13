@@ -5,6 +5,7 @@
  * Applies db/schema.sql (safe to re-run), then copies every address in
  * FILM_ALLOWED_EMAILS in as `approved` with provider `env_import`, so
  * everyone on today's list keeps access. Existing rows are left alone.
+ * The site picks up imported rows within 5 minutes (the access cache).
  *
  *   node --env-file=.env.local scripts/db-migrate.mjs            # dry run
  *   node --env-file=.env.local scripts/db-migrate.mjs --apply
@@ -52,15 +53,14 @@ const statements = schema
 for (const statement of statements) await sql.query(statement);
 console.log(`Applied ${statements.length} schema statement(s).`);
 
-let added = 0;
-for (const email of emails) {
-  const rows = await sql.query(
-    `insert into film_access (email, provider, status, decided_at)
-     values ($1, 'env_import', 'approved', now())
-     on conflict (email) do nothing
-     returning email`,
-    [email]
-  );
-  added += rows.length;
-}
+// One statement, so the import is all or nothing.
+const imported = await sql.query(
+  `insert into film_access (email, provider, status, decided_at)
+   select email, 'env_import', 'approved', now()
+   from unnest($1::text[]) as email
+   on conflict (email) do nothing
+   returning email`,
+  [emails]
+);
+const added = imported.length;
 console.log(`Imported ${added} new approved email(s). Done.`);
