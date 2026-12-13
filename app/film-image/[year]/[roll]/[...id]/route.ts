@@ -94,8 +94,9 @@ export async function GET(
   return new NextResponse(upstream.body, {
     headers: {
       "content-type": upstream.headers.get("content-type") ?? "image/jpeg",
-      // Private: only the viewer's browser may cache it, never a CDN.
-      "cache-control": "private, max-age=86400",
+      // Private: only the viewer's browser may cache it, never a CDN. One
+      // hour, so someone whose access is revoked loses even cached scans soon.
+      "cache-control": "private, max-age=3600",
       vary: "Accept, Cookie",
     },
   });

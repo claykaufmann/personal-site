@@ -11,6 +11,8 @@ import {
 import type { FilmRollSummary } from "@/types/types";
 import { requireFilmAccess } from "@/lib/film-access";
 import { SignedInAs } from "@/components/signed-in-as";
+import { dbConfigured } from "@/lib/db";
+import { countPending } from "@/lib/film-access-db";
 
 export const metadata: Metadata = {
   title: "Film | Clay Kaufmann",
@@ -24,6 +26,9 @@ export default async function FilmIndexPage() {
   const viewer = await requireFilmAccess("/photography/film");
   const intro = getFilmIndexIntro();
   const rolls = await getAllFilmRolls();
+  // Clay's way into the hidden dashboard, and the backup if an email fails.
+  const pendingRequests =
+    viewer.admin && dbConfigured ? await countPending().catch(() => null) : null;
 
   return (
     <section className="py-20">
@@ -36,7 +41,17 @@ export default async function FilmIndexPage() {
             <ArrowLeft className="size-4" />
             Back to Photography
           </Link>
-          <SignedInAs email={viewer.email} />
+          <div className="flex items-center gap-4">
+            {pendingRequests !== null && (
+              <Link
+                href="/admin/film-access"
+                className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Requests ({pendingRequests})
+              </Link>
+            )}
+            <SignedInAs email={viewer.email} />
+          </div>
         </div>
 
         <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl lowercase">
