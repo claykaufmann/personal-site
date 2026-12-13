@@ -17,23 +17,12 @@ export interface CloudinaryResource {
 }
 
 /**
- * List all top-level portfolio folders (main, black-white, natl-parks, etc.).
- */
-export async function listPortfolioFolders(): Promise<string[]> {
-  if (!process.env.CLOUDINARY_CLOUD_NAME) return []
-  const result = await cloudinary.api.root_folders()
-  const portfolioFolders = ['best', 'black-white', 'natl-parks']
-  return result.folders
-    .map((f: { name: string }) => f.name)
-    .filter((name: string) => portfolioFolders.includes(name))
-}
-
-/**
  * List all images in a portfolio folder, excluding the header image.
  */
 export async function listPortfolioImages(
   slug: string
 ): Promise<CloudinaryResource[]> {
+  if (!process.env.CLOUDINARY_CLOUD_NAME) return []
   const result = await cloudinary.search
     .expression(`folder:${slug} AND resource_type:image`)
     .sort_by('public_id', 'asc')
@@ -126,51 +115,33 @@ export function heroUrl(publicId: string): string {
 }
 
 /**
- * Get featured images across portfolios for the homepage preview.
- * Fills one image per portfolio first (header or first landscape), then
- * tops up with additional landscapes round-robin until `count` is reached.
+ * Get featured images from a portfolio folder for the homepage preview:
+ * the header image first (if any), then landscapes, then anything else.
  */
 export async function getFeaturedImages(
+  folder: string,
   count = 3
 ): Promise<CloudinaryResource[]> {
   if (!process.env.CLOUDINARY_CLOUD_NAME) return []
 
-  const folders = await listPortfolioFolders()
-
-  const perFolder = await Promise.all(
-    folders.map(async (slug) => {
-      const header = await getPortfolioHeader(slug)
-      const result = await cloudinary.search
-        .expression(`folder:${slug} AND resource_type:image`)
-        .sort_by('public_id', 'asc')
-        .max_results(50)
-        .execute()
-      const landscapes = (result.resources as CloudinaryResource[]).filter(
-        (r) => !r.public_id.endsWith('/header') && r.width > r.height
-      )
-      const all = (result.resources as CloudinaryResource[]).filter(
-        (r) => !r.public_id.endsWith('/header')
-      )
-      return { header, landscapes, all }
-    })
+  const header = await getPortfolioHeader(folder)
+  const result = await cloudinary.search
+    .expression(`folder:${folder} AND resource_type:image`)
+    .sort_by('public_id', 'asc')
+    .max_results(50)
+    .execute()
+  const all = (result.resources as CloudinaryResource[]).filter(
+    (r) => !r.public_id.endsWith('/header')
   )
+  const landscapes = all.filter((r) => r.width > r.height)
 
   const selected: CloudinaryResource[] = []
   const seen = new Set<string>()
-  const push = (img: CloudinaryResource | null | undefined) => {
-    if (!img || seen.has(img.public_id) || selected.length >= count) return
+  for (const img of [header, ...landscapes, ...all]) {
+    if (!img || seen.has(img.public_id)) continue
     selected.push(img)
     seen.add(img.public_id)
-  }
-
-  for (const { header } of perFolder) push(header)
-  for (const { landscapes } of perFolder) push(landscapes[0])
-
-  for (const { landscapes } of perFolder) {
-    for (const img of landscapes.slice(1)) push(img)
-  }
-  for (const { all } of perFolder) {
-    for (const img of all) push(img)
+    if (selected.length >= count) break
   }
 
   return selected

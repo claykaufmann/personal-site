@@ -7,6 +7,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { getFeaturedImages, sourceUrl } from "@/lib/cloudinary";
+import { getDigitalConfig } from "@/lib/handlePortfolio";
 import { CloudinaryImage } from "@/components/cloudinary-image";
 
 export const revalidate = 3600;
@@ -134,7 +135,7 @@ const education = [
 ];
 
 export default async function Home() {
-  const featured = await getFeaturedImages(3);
+  const featured = await getFeaturedImages(getDigitalConfig().folder, 3);
 
   return (
     <>
@@ -215,7 +216,7 @@ export default async function Home() {
             {featured.map((photo, i) => (
               <Link
                 key={photo.public_id}
-                href="/photography"
+                href="/photography/digital"
                 className={`group relative aspect-[3/2] overflow-hidden rounded-lg ${i === 1 ? "hidden sm:block" : i === 2 ? "hidden md:block" : ""}`}
               >
                 <CloudinaryImage
