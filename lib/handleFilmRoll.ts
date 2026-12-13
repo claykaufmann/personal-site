@@ -89,12 +89,29 @@ const normalizeDate = (value: unknown): string | undefined => {
   return String(value)
 }
 
-/** `cover` is a filename inside the roll's folder, or a full public ID. */
-const coverPhoto = (key: FilmRollKey, cover?: string): Photo | null => {
-  if (!cover) return null
-  // The /film-image route resolves a bare filename against the roll folder.
+/**
+ * Pick the roll's cover from its scans. `cover` in the frontmatter can be
+ * the exact public ID, a filename under the roll folder, or the filename
+ * without Cloudinary's random upload suffix ("KaufmanAA001" matches
+ * "KaufmanAA001_ryafue"). With no match, the roll's first scan is used.
+ */
+const pickCover = (
+  key: FilmRollKey,
+  resources: CloudinaryResource[],
+  cover?: string
+): Photo | null => {
+  const folder = filmRollFolder(key)
+  const name = (id: string) => id.split('/').pop() ?? id
+  const match =
+    (cover &&
+      (resources.find(
+        (r) => r.public_id === cover || r.public_id === `${folder}/${cover}`
+      ) ??
+        resources.find((r) => name(r.public_id).startsWith(`${cover}_`)))) ||
+    resources[0]
+  if (!match) return null
   return {
-    url: filmImageUrl(key, cover, { aspectRatio: '3:2' }),
+    url: filmImageUrl(key, match.public_id, { aspectRatio: '3:2' }),
     width: 1600,
     height: 1067,
   }
@@ -118,12 +135,13 @@ const resourceToPhoto = (
  * configured, the folder is empty, or the lookup fails, so the roll page
  * still renders instead of erroring.
  */
-const getFilmRollPhotos = async (key: FilmRollKey): Promise<Photo[]> => {
+const getFilmRollResources = async (
+  key: FilmRollKey
+): Promise<CloudinaryResource[]> => {
   if (!process.env.CLOUDINARY_CLOUD_NAME) return []
   const folder = filmRollFolder(key)
   try {
-    const resources = await listFolderCached(folder)
-    return resources.map((r) => resourceToPhoto(key, r))
+    return await listFolderCached(folder)
   } catch (e) {
     console.error(`Failed to load film roll folder "${folder}"`, e)
     return []
@@ -173,7 +191,8 @@ export const getFilmRollKeys = (): FilmRollKey[] => {
 
 const toSummary = (
   key: FilmRollKey,
-  data: FilmRollFrontmatter
+  data: FilmRollFrontmatter,
+  resources: CloudinaryResource[]
 ): FilmRollSummary => ({
   slug: keyToSlug(key),
   title: data.title ?? keyToSlug(key),
@@ -181,18 +200,24 @@ const toSummary = (
   camera: data.camera,
   stock: data.stock,
   location: data.location,
-  coverImage: coverPhoto(key, data.cover),
+  coverImage: pickCover(key, resources, data.cover),
 })
 
-export const getAllFilmRolls = (): FilmRollSummary[] =>
-  getFilmRollKeys()
-    .map((key) => {
+export const getAllFilmRolls = async (): Promise<FilmRollSummary[]> => {
+  const rolls = await Promise.all(
+    getFilmRollKeys().map(async (key) => {
       const roll = readRoll(key)
-      return roll ? toSummary(key, roll.data) : null
+      if (!roll) return null
+      return toSummary(key, roll.data, await getFilmRollResources(key))
     })
-    .filter((r): r is FilmRollSummary => r !== null)
-    // Slugs are YYYY/MM-DD, so newest-first is a reverse string sort.
-    .sort((a, b) => b.slug.localeCompare(a.slug))
+  )
+  return (
+    rolls
+      .filter((r): r is FilmRollSummary => r !== null)
+      // Slugs are YYYY/MM-DD, so newest-first is a reverse string sort.
+      .sort((a, b) => b.slug.localeCompare(a.slug))
+  )
+}
 
 // cached per request so generateMetadata and the page share one Cloudinary call
 export const getFilmRoll = cache(
@@ -200,10 +225,11 @@ export const getFilmRoll = cache(
     const key = { year, roll }
     const file = readRoll(key)
     if (!file) return null
+    const resources = await getFilmRollResources(key)
     return {
-      ...toSummary(key, file.data),
+      ...toSummary(key, file.data, resources),
       body: file.content.trim(),
-      photos: await getFilmRollPhotos(key),
+      photos: resources.map((r) => resourceToPhoto(key, r)),
     }
   }
 )
