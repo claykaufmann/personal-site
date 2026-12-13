@@ -25,6 +25,18 @@ The site is hosted on Vercel, connected to this GitHub repo.
 Environment variables (see `.env.example`) are set in the Vercel project
 settings rather than committed to the repo.
 
+## Photography
+The photography page has two parts:
+
+- **Selected** (`/photography/selected`): one public gallery of my favorite
+  photos. It shows every image in the Cloudinary folder named in
+  `portfolios/selected.json` (`"folder"`, currently `best`), sorted by file
+  name. To add or remove a photo, add it to or remove it from that folder.
+  To feature a film frame here, upload a regular (public) copy of the scan
+  into that folder; don't move the original out of the film roll, since
+  roll scans are private (see below).
+- **Film** (`/photography/film`): the private, roll-by-roll timeline.
+
 ## Private film rolls
 Everything under `/photography/film` needs a login. Visitors sign in with
 Google (or Apple, if configured), and only emails listed in

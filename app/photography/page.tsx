@@ -1,24 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { getAllPortfolioMeta } from "@/lib/handlePortfolio";
-
-export const revalidate = 3600;
+import { getSelectedConfig } from "@/lib/handlePortfolio";
 
 export const metadata: Metadata = {
   title: "Photography | Clay Kaufmann",
   description: "Photography portfolios by Clay Kaufmann",
 };
 
-export default async function PortfolioPage() {
-  const portfolios = await getAllPortfolioMeta();
+export default function PortfolioPage() {
+  const selected = getSelectedConfig();
 
   const entries = [
-    ...portfolios.map((p) => ({
-      href: `/photography/${p.slug}`,
-      title: p.title,
-      description: p.description,
-    })),
+    {
+      href: "/photography/selected",
+      title: selected.title,
+      description: selected.description,
+    },
     {
       href: "/photography/film",
       title: "Film",
