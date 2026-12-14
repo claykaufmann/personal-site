@@ -3,7 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { enabledProviders } from "@/lib/auth";
-import { getFilmViewer, safeNext } from "@/lib/film-access";
+import { dbConfigured } from "@/lib/db";
+import { getFilmViewer, getRequester, safeNext } from "@/lib/film-access";
+import { countPending, getAccessRow } from "@/lib/film-access-db";
+import { PENDING_CAP } from "@/lib/film-access-rules";
+import { cancelRequest } from "./actions";
+import { RequestAccessForm } from "./request-access-form";
 import { SignInButtons, SignOutButton } from "./sign-in-buttons";
 
 export const metadata: Metadata = {
@@ -37,10 +42,7 @@ export default async function SignInPage({
 
         {viewer.status === "denied" ? (
           <>
-            <p className="mt-3 text-muted-foreground">
-              You&apos;re signed in as {viewer.email}, which doesn&apos;t have
-              access to the film rolls. Ask me if you&apos;d like to be added.
-            </p>
+            <DeniedState email={viewer.email} next={next} />
             <div className="mt-8">
               <SignOutButton next={next} />
             </div>
@@ -63,5 +65,95 @@ export default async function SignInPage({
         )}
       </div>
     </section>
+  );
+}
+
+const formatDay = (d: Date) =>
+  new Date(d).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
+const Text = ({ children }: { children: React.ReactNode }) => (
+  <p className="mt-3 text-muted-foreground">{children}</p>
+);
+
+/**
+ * What a signed-in visitor without access sees. Whether someone gets in is
+ * decided only by getFilmViewer(); their request row only picks the words.
+ */
+async function DeniedState({ email, next }: { email: string; next: string }) {
+  // No database: the same screen as before access requests existed.
+  if (!dbConfigured) {
+    return (
+      <Text>
+        You&apos;re signed in as {email}, which doesn&apos;t have access to the film
+        rolls. Ask me if you&apos;d like to be added.
+      </Text>
+    );
+  }
+
+  const requester = await getRequester();
+  if (!requester) {
+    return <Text>This account doesn&apos;t have access to the film rolls.</Text>;
+  }
+
+  let row, pending;
+  try {
+    [row, pending] = await Promise.all([
+      getAccessRow(requester.email),
+      countPending(),
+    ]);
+  } catch (err) {
+    console.error("film access: database unavailable", err);
+    return (
+      <Text>
+        You&apos;re signed in as {email}, which doesn&apos;t have access to the film
+        rolls. Requests aren&apos;t working right now, so please try again later.
+      </Text>
+    );
+  }
+
+  if (row?.status === "pending") {
+    return (
+      <>
+        <Text>
+          Request sent{row.requested_at ? ` on ${formatDay(row.requested_at)}` : ""}.
+          You&apos;ll get an email at {email} when it&apos;s approved.
+        </Text>
+        <form action={cancelRequest} className="mt-3">
+          <input type="hidden" name="next" value={next} />
+          <button
+            type="submit"
+            className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground transition-colors"
+          >
+            Cancel request
+          </button>
+        </form>
+      </>
+    );
+  }
+
+  if (row) {
+    return <Text>This account doesn&apos;t have access to the film rolls.</Text>;
+  }
+
+  return (
+    <>
+      <Text>
+        You&apos;re signed in as {email}. The rolls are shared with friends and
+        family.
+      </Text>
+      <div className="mt-6">
+        {pending >= PENDING_CAP ? (
+          <p className="text-sm text-muted-foreground">
+            Requests are paused for now. Please try again later.
+          </p>
+        ) : (
+          <RequestAccessForm next={next} />
+        )}
+      </div>
+    </>
   );
 }
