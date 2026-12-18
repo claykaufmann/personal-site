@@ -23,7 +23,10 @@ const navLinks = [
 
 export function Header() {
   const pathname = usePathname();
-  const isHome = pathname === "/";
+  // When Vercel regenerates the cached home page (ISR), it renders it with the
+  // pathname "/index" rather than "/". Treat both as home, or the cached HTML
+  // ships the scrolled-state header and hydration never corrects it.
+  const isHome = pathname === "/" || pathname === "/index";
   // Over the home page splash the bar is transparent with white text;
   // once scrolled past it (or on any other page) it gets its normal background.
   const [overHero, setOverHero] = useState(isHome);
