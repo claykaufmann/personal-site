@@ -5,12 +5,10 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
 /**
- * "name · sign out" line for the film pages (the email stands in when the
- * account has no name, and shows on hover when it does). Fetching the session on
+ * "email · sign out" line for the film pages. Fetching the session on
  * mount also refreshes the login cookie, so regular visitors stay signed in.
  */
-export function SignedInAs({ name, email }: { name?: string | null; email: string }) {
-  const label = name?.trim() || email;
+export function SignedInAs({ email }: { email: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -27,9 +25,7 @@ export function SignedInAs({ name, email }: { name?: string | null; email: strin
 
   return (
     <p className="text-sm text-muted-foreground">
-      <span className="hidden sm:inline" title={label === email ? undefined : email}>
-        {label} ·{" "}
-      </span>
+      <span className="hidden sm:inline">{email} · </span>
       <button
         type="button"
         onClick={signOut}
