@@ -50,7 +50,7 @@ export default async function FilmIndexPage() {
                 Requests ({pendingRequests})
               </Link>
             )}
-            <SignedInAs name={viewer.name} email={viewer.email} />
+            <SignedInAs email={viewer.email} />
           </div>
         </div>
 
